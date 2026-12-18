@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+/* Night theme: a dark, low-glare palette for reading on calls at night. */
+@theme {
+  --color-ink: #0C1117;        /* page background */
+  --color-panel: #151C25;      /* cards and panels */
+  --color-raised: #1A212B;     /* highlighted rows, inputs inside panels */
+  --color-line: #243040;       /* dividers and borders */
+  --color-line-strong: #2E3B4D;
+  --color-fg: #E8EDF3;         /* main text */
+  --color-muted: #93A1B3;      /* secondary text (7:1 on ink) */
+
+  --color-teal: #3CCFC4;       /* present, primary actions */
+  --color-teal-soft: #12262A;
+  --color-teal-dim: #1F3A3F;
+  --color-amber: #F2B544;      /* late, warnings */
+  --color-amber-soft: #3A3220;
+  --color-coral: #FF7A6B;      /* absent, errors */
+  --color-coral-soft: #3D2422;
+
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+}
+
+html {
+  background: var(--color-ink);
+}
+
+body {
+  @apply bg-ink text-fg min-h-screen font-sans antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Inputs: 16px text stops iOS Safari from zooming in when a field is focused. */
+input, select, textarea {
+  font-size: 16px;
+}
+
+select {
+  color-scheme: dark;
+}
+
+/* Space for the iPhone home indicator under fixed bottom bars. */
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+
+.focus-ring {
+  @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal;
+}

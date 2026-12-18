@@ -1,0 +1,79 @@
+/* NJ EMS protocols field guide. Dark "Night Shift" by default; "Day" for bright sun. */
+
+html.day {
+  --color-ink: #F4F6F9;
+  --color-panel: #FFFFFF;
+  --color-raised: #E9EDF2;
+  --color-line: #D3DAE3;
+  --color-line-strong: #B8C2CF;
+  --color-fg: #0C1117;
+  --color-muted: #4A5869;
+  --color-teal: #0B7F77;
+  --color-teal-soft: #DDF3F1;
+  --color-teal-dim: #C3E8E4;
+  --color-amber: #8A5A00;
+  --color-amber-soft: #FFF1CC;
+  --color-coral: #B3261E;
+  --color-coral-soft: #FCE4E1;
+  color-scheme: light;
+}
+
+/* Protocol text scales with the reader's text-size setting. */
+.prose-protocol {
+  font-size: calc(1rem * var(--text-scale, 1));
+  line-height: 1.5;
+}
+
+.prose-protocol b {
+  font-weight: 700;
+}
+
+.prose-protocol sub {
+  font-size: 0.7em;
+  vertical-align: baseline;
+  position: relative;
+  top: 0.25em;
+}
+
+.prose-protocol a.xref {
+  color: var(--color-teal);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+mark {
+  background: #F2B54455;
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+
+html.day mark {
+  background: #FFD54F;
+}
+
+.flash {
+  animation: flash 2.2s ease-out;
+}
+
+@keyframes flash {
+  0%, 40% { background: #F2B54433; }
+  100% { background: transparent; }
+}
+
+/* Figures are pictures of the printed page: keep them on white in both themes. */
+.figure-frame {
+  background: #fff;
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}

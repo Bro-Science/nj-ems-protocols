@@ -1,0 +1,9 @@
+node_modules
+dist
+*.local
+.DS_Store
+.firebase/
+firebase-debug.log*
+__pycache__/
+*.pyc
+venv/
