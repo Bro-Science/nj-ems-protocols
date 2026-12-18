@@ -46,7 +46,11 @@ The built site is in `dist/`. Offline saving only runs in a build (`npm run prev
 
 ## Deploy
 
-`dist/` can go on any static host. A `firebase.json` is included for Firebase Hosting (it sets no-cache on the service worker and data so updates reach phones):
+The guide is published with **GitHub Pages** at `https://bro-science.github.io/nj-ems-protocols/`. Every push to `main` builds and publishes it (`.github/workflows/pages.yml`); it is live a minute or two later, and phones pick up the update the next time they open it with a connection.
+
+One-time setup: the repository must be public (or on a paid GitHub plan), and in **Settings → Pages**, **Source** must be **GitHub Actions**.
+
+`dist/` can also go on any other static host. A `firebase.json` is included for Firebase Hosting (it sets no-cache on the service worker and data so updates reach phones):
 
 ```bash
 firebase deploy --only hosting --project YOUR_PROJECT_ID
