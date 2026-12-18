@@ -17,7 +17,9 @@ Built with React + Vite and Tailwind. It is a static site: no server, no login, 
 - **Medication finder:** every protocol line that names a drug, quoted word for word, with a link to the line in its protocol. In EMT mode it lists only drugs in EMT and shared steps. There is deliberately no dose calculator: doses are only ever shown as the protocol writes them.
 - **Quick reference cards:** START/JumpSTART and SALT triage, MCI tags, trauma triage, GCS/AVPU, pediatric vitals and SpO₂/EtCO₂, BE-FAST and RACE stroke scales, Rule of Nines, FLACC and Wong-Baker pain scales, APGAR, newborn resuscitation, hypothermia stages, spinal assessment, 12-lead placement, nerve agent dosing, and more. Each opens full screen with zoom.
 - **Saved and recent** protocols, **day/night theme**, **text size**, all kept on the device.
-- **Works offline.** After the first visit the whole guide (about 10 MB, including the original PDF) is saved on the device and works with no signal. It can be added to the home screen (Safari → Share → Add to Home Screen; Chrome → Install app).
+- **Works offline.** The first visit saves the app and the text of every protocol (about 0.25 MB over the network), so every protocol works with no signal. Charts and the original PDF (about 10 MB) are saved as they are viewed, or all at once with **Settings → Full PDF & figures → Download** (best on Wi-Fi). Offline, a chart that was never saved says so instead of showing a broken image. It can be added to the home screen (Safari → Share → Add to Home Screen; Chrome → Install app).
+- **Updates itself safely.** Each deploy makes a new service worker. Phones download the new version in the background and show "A new version of the protocols guide is ready" with a **Reload** button. Nothing changes mid-call until the reader taps it.
+- **Fast start.** Opening the guide reads only a small protocol list (`data/index.json`, ~18 KB). A protocol's text loads when it is opened, and the full text for search and the medication finder is read in the background by a Web Worker, so the screen never stalls. Until it is ready, search matches titles.
 - Runs on older phones too (no regex features newer than iOS 16.4; pdf.js legacy build).
 
 ### Faithful to the source
@@ -42,15 +44,15 @@ npm run lint
 npm run build
 ```
 
-The built site is in `dist/`. Offline saving only runs in a build (`npm run preview`), not in `npm run dev`.
+The built site is in `dist/`. The service worker only runs in a build (`npm run preview`), not in `npm run dev`.
 
 ## Deploy
 
-The guide is published with **GitHub Pages** at `https://bro-science.github.io/nj-ems-protocols/`. Every push to `main` builds and publishes it (`.github/workflows/pages.yml`); it is live a minute or two later, and phones pick up the update the next time they open it with a connection.
+The guide is published with **GitHub Pages** at `https://bro-science.github.io/nj-ems-protocols/`. Every push to `main` builds and publishes it (`.github/workflows/pages.yml`); it is live a minute or two later. Phones with the guide open check for a new version every hour and whenever the guide is reopened, then offer **Reload**.
 
 One-time setup: the repository must be public (or on a paid GitHub plan), and in **Settings → Pages**, **Source** must be **GitHub Actions**.
 
-`dist/` can also go on any other static host. A `firebase.json` is included for Firebase Hosting (it sets no-cache on the service worker and data so updates reach phones):
+`dist/` can also go on any other static host. A `firebase.json` is included for Firebase Hosting (it sets no-cache on the service worker and data so updates are found straight away):
 
 ```bash
 firebase deploy --only hosting --project YOUR_PROJECT_ID
@@ -73,21 +75,24 @@ pip install pdfplumber pillow
 python scripts/build_protocols.py path/to/new-protocols.pdf
 ```
 
-Before running it, update `VERSION`, `PDF_NAME` and `SOURCE_URL` in the script. After it:
+Before running it, update `VERSION`, `PDF_NAME` and `SOURCE_URL` in the script. There is no cache name to change: the build gives every file a content hash in the service worker, so phones replace exactly what changed. After it:
 
-1. Change the `CACHE` name in `public/sw.js` and `src/offline.js` (e.g. `nj-ems-protocols-v2`), so phones replace their saved copy.
-2. Check the reference card list (`REFERENCE_CARDS` in `src/data.js`): figure file names are page numbers and may move.
-3. Read through a few protocols, both levels, and their original pages. The converter relies on the PDF's layout (colored section bars, title bars, legend icons); if the state changes the layout, it may need adjusting.
+1. Check the reference card list (`REFERENCE_CARDS` in `src/model.js`): figure file names are page numbers and may move.
+2. Read through a few protocols, both levels, and their original pages. The converter relies on the PDF's layout (colored section bars, title bars, legend icons); if the state changes the layout, it may need adjusting.
 
 ## Layout
 
 | Path | What |
 | --- | --- |
 | `scripts/build_protocols.py` | PDF → structured protocols, figures and PDF copy |
-| `public/data/protocols.json` | Every protocol as blocks: headings, steps, cautions, figures |
+| `public/data/index.json` | The protocol list read at start-up: numbers, titles, sections, flags |
+| `public/data/p/<id>.json` | One protocol's blocks, read when it is opened |
+| `public/data/protocols.json` | Every protocol's blocks, for search, medications and offline |
 | `public/fig/` | Charts, tables and diagrams cropped from the pages |
-| `public/sw.js` | Service worker that serves the guide offline |
-| `src/data.js` | Loading, EMT/Paramedic filtering, search, medications, reference cards |
+| `src/sw.js` | Service worker (Workbox via vite-plugin-pwa): what is saved, and when |
+| `src/model.js` | EMT/Paramedic filtering, search, medications, reference cards (shared with the worker) |
+| `src/data.js` | Loading data, and the client for the search worker |
+| `src/search.worker.js` | Search and medication lookups off the main thread |
+| `src/offline.js` | Service worker registration, updates, and the PDF & figures download |
 | `src/ProtocolView.jsx` | A protocol's page |
 | `src/PageViewer.jsx` | Original pages, drawn from the PDF with pdf.js |
-| `src/offline.js` | Saves every file for offline use after the first visit |

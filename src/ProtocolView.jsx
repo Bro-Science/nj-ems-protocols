@@ -1,8 +1,9 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Star, Phone, Flag, FileText, EyeOff } from 'lucide-react';
-import { HEADING_STYLE, FIG_BASE, visibleFor, blockVisible, parseQuery, highlightRe, highlightHtml } from './data.js';
+import { HEADING_STYLE, visibleFor, blockVisible, parseQuery, highlightRe, highlightHtml } from './model.js';
+import { FIG_BASE, loadProtocol } from './data.js';
 import { protocolHref, cameFromApp } from './state.js';
-import { PopBadge, AlsBadge, LevelSwitch } from './ui.jsx';
+import { PopBadge, AlsBadge, LevelSwitch, FigureImg } from './ui.jsx';
 import ImageViewer from './ImageViewer.jsx';
 
 const PageViewer = lazy(() => import('./PageViewer.jsx'));
@@ -60,7 +61,7 @@ const Block = ({ b, html, onFigure, flash }) => {
         return (
             <figure className={`my-3 ${cls}`} id={`b${b.i}`}>
                 <button type="button" onClick={() => onFigure(b)} className="figure-frame block w-full rounded-lg overflow-hidden border border-line focus-ring" aria-label={`Open figure full screen${b.alt ? `: ${b.alt.slice(0, 120)}` : ''}`}>
-                    <img src={FIG_BASE + b.src} alt={b.alt || 'Figure from the protocol'} loading="lazy" className="w-full h-auto" style={{ aspectRatio: `${b.w} / ${b.h}` }} />
+                    <FigureImg src={FIG_BASE + b.src} alt={b.alt || 'Figure from the protocol'} className="w-full h-auto" style={{ aspectRatio: `${b.w} / ${b.h}` }} />
                 </button>
                 <figcaption className="text-xs text-muted mt-1">Tap to zoom · page {b.pg}</figcaption>
             </figure>
@@ -101,7 +102,10 @@ const groupCautions = (blocks) => {
 };
 
 const ProtocolView = ({ data, prefs, route }) => {
-    const p = data.byId[route.id];
+    const p = data.byId[route.id];  // number, title, flags: from the index, shown at once
+    // The protocol's text is its own small file, read when it is opened.
+    const [loaded, setLoaded] = useState({ body: null, error: false });
+    const body = loaded.body;
     const [figure, setFigure] = useState(null);
     const [pagesOpen, setPagesOpen] = useState(false);
     const [flashBlock, setFlashBlock] = useState(route.block != null ? Number(route.block) : null);
@@ -115,7 +119,17 @@ const ProtocolView = ({ data, prefs, route }) => {
     }, [p, addRecent]);
 
     useEffect(() => {
-        if (scrolled.current) return;
+        if (!p) return undefined;
+        let alive = true;
+        loadProtocol(p.id).then(
+            prot => alive && setLoaded({ body: prot, error: false }),
+            () => alive && setLoaded({ body: null, error: true }),
+        );
+        return () => { alive = false; };
+    }, [p]);
+
+    useEffect(() => {
+        if (!body || scrolled.current) return undefined;
         scrolled.current = true;
         if (route.block != null) {
             const el = document.getElementById(`b${route.block}`);
@@ -126,7 +140,8 @@ const ProtocolView = ({ data, prefs, route }) => {
             }
         }
         window.scrollTo(0, 0);
-    }, [route.block]);
+        return undefined;
+    }, [route.block, body]);
 
     if (!p) {
         return (
@@ -139,7 +154,7 @@ const ProtocolView = ({ data, prefs, route }) => {
 
     const level = prefs.level;
     const allowed = visibleFor(p, level);
-    const blocks = p.blocks.filter(b => blockVisible(b, level));
+    const blocks = body ? body.blocks.filter(b => blockVisible(b, level)) : [];
     const hidden = level === 'emt' ? p.hiddenForEmt : 0;
     const visible = data.protocols.filter(x => visibleFor(x, level));
     const pos = visible.findIndex(x => x.id === p.id);
@@ -187,6 +202,10 @@ const ProtocolView = ({ data, prefs, route }) => {
                         <p className="font-semibold">This protocol is for Paramedics & MICNs.</p>
                         <p className="text-muted text-sm mt-1">Switch to Paramedic at the top of the screen to see it.</p>
                     </div>
+                ) : !body ? (
+                    <p className="mt-6 text-muted" role={loaded.error ? 'alert' : 'status'}>
+                        {loaded.error ? 'This protocol could not be loaded. Check your connection, or open the original pages.' : 'Loading…'}
+                    </p>
                 ) : (
                     <div className="mt-2">
                         {groupCautions(blocks).map((g, gi) => g.caution ? (

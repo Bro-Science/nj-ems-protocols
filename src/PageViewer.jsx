@@ -10,7 +10,11 @@ pdfjs.GlobalWorkerOptions.workerSrc = PDF_WORKER_URL;
 let docPromise = null;
 const getDoc = (url) => {
     if (!docPromise) {
-        docPromise = pdfjs.getDocument({ url, isEvalSupported: false }).promise;
+        // One plain request for the whole file (no range requests), so the service
+        // worker can cache it whole for offline use.
+        docPromise = pdfjs.getDocument({
+            url, isEvalSupported: false, disableRange: true, disableStream: true, disableAutoFetch: true,
+        }).promise;
         docPromise.catch(() => { docPromise = null; });
     }
     return docPromise;

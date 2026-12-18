@@ -1,7 +1,9 @@
 """Turn the NJ EMS Clinical Practice Protocols PDF into data for the field guide app.
 
 Reads the state PDF and writes, under public/:
-  data/protocols.json   every protocol as structured blocks (headings, steps, cautions, figures)
+  data/index.json       the protocol list (numbers, titles, sections, flags): small, for first paint
+  data/p/<id>.json      one protocol's blocks (headings, steps, cautions, figures), loaded when opened
+  data/protocols.json   every protocol's blocks, loaded in the background for search
   fig/*.webp            diagrams, tables and charts cropped from the pages
   nj-ems-protocols-<date>.pdf  a copy of the original PDF, for the "Original pages" view
                         (named by version, so phones that saved an older one fetch the new one)
@@ -559,7 +561,7 @@ class Builder:
                     if lvl:
                         b['d'] = min(lvl, 4)
             del p['title_raw']
-            p['text'] = protocol_text(p)
+            mark_levels(p)
         self.render_figs()
 
 
@@ -585,14 +587,57 @@ def titlecase(s):
     return t
 
 
-def protocol_text(p):
-    parts = []
+ALS_KINDS = ('als', 'cf')
+
+
+def mark_levels(p):
+    """Work out what an EMT sees, once, so the app never has to.
+
+    Every block gets e=1 when it is outside a Paramedic or Communication failure
+    section (EMT, shared, Pearls or unlabelled text), and s=<kind> for the section it
+    sits in. The protocol gets alsOnly when the state marks it "ALS only" or when all
+    of it sits under Paramedic headings, and hiddenForEmt, the number of lines an EMT
+    does not see (red-flag cautions are always shown, so they are not counted).
+    """
+    show, sec = True, None
     for b in p['blocks']:
-        if b['t'] == 'fig':
-            parts.append(b.get('alt', ''))
-        else:
-            parts.append(re.sub(r'<[^>]+>', '', b.get('html', b.get('text', ''))))
-    return html.unescape(' \n'.join(x for x in parts if x))
+        if b['t'] == 'h':
+            show = b['k'] not in ALS_KINDS
+            sec = b['k']
+        if show:
+            b['e'] = 1
+        if sec:
+            b['s'] = sec
+    blocks = p['blocks']
+    first = blocks[0] if blocks else None
+    p['alsOnly'] = 'ALS ONLY' in p['title'].upper() or bool(
+        first and first['t'] == 'h' and first['k'] in ALS_KINDS
+        and not any(b['t'] == 'h' and b['k'] in ('emt', 'ab') for b in blocks))
+    p['hiddenForEmt'] = sum(1 for b in blocks if not b.get('e') and not b.get('c') and b['t'] != 'h')
+
+
+INDEX_FIELDS = ('id', 'number', 'title', 'section', 'pop', 'pages', 'alsOnly', 'hiddenForEmt')
+
+
+def write_data(doc):
+    """index.json (small, read at start-up), p/<id>.json (one protocol, read when
+    opened) and protocols.json (everything, read in the background for search)."""
+    data = os.path.join(OUT, 'data')
+    shutil.rmtree(os.path.join(data, 'p'), ignore_errors=True)
+    os.makedirs(os.path.join(data, 'p'), exist_ok=True)
+    dump = lambda obj, path: json.dump(obj, open(path, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    meta = {k: v for k, v in doc.items() if k != 'protocols'}
+    index = []
+    for p in doc['protocols']:
+        entry = {k: p[k] for k in INDEX_FIELDS}
+        # Figures and whether an EMT sees them, for the reference cards.
+        figs = {b['src']: 1 if (b.get('e') or b.get('c')) else 0 for b in p['blocks'] if b['t'] == 'fig'}
+        if figs:
+            entry['figs'] = figs
+        index.append(entry)
+        dump(p, os.path.join(data, 'p', f"{p['id']}.json"))
+    dump({**meta, 'protocols': index}, os.path.join(data, 'index.json'))
+    dump(doc, os.path.join(data, 'protocols.json'))
 
 
 def main():
@@ -609,14 +654,18 @@ def main():
         'pages': len(b.pdf.pages),
         'pdf': PDF_NAME,
         'sections': SECTIONS,
+        # Size of the optional offline download (figures + PDF), shown in Settings.
+        'extrasBytes': os.path.getsize(src) + sum(
+            os.path.getsize(os.path.join(b.fig_dir, f)) for f in os.listdir(b.fig_dir)),
         'protocols': b.protocols,
     }
-    with open(os.path.join(OUT, 'data', 'protocols.json'), 'w', encoding='utf-8') as f:
-        json.dump(doc, f, ensure_ascii=False, separators=(',', ':'))
+    write_data(doc)
+    dst = os.path.join(OUT, PDF_NAME)
     for old in os.listdir(OUT):
-        if old.endswith('.pdf'):
+        if old.endswith('.pdf') and old != PDF_NAME:
             os.remove(os.path.join(OUT, old))
-    shutil.copyfile(src, os.path.join(OUT, PDF_NAME))
+    if not (os.path.exists(dst) and os.path.samefile(src, dst)):
+        shutil.copyfile(src, dst)
     print(f'{len(b.protocols)} protocols, {len(b.figs)} figures')
 
 

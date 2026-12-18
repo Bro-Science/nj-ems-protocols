@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Moon, Sun, Minus, Plus, CheckCircle2, Download, AlertTriangle } from 'lucide-react';
-import { offlineStatus, onOfflineStatus, saveForOffline } from './offline.js';
+import { Moon, Sun, Minus, Plus, CheckCircle2, Download, AlertTriangle, Trash2 } from 'lucide-react';
+import { offlineState, onOfflineState, checkExtras, downloadExtras, removeExtras, extrasSize } from './offline.js';
 import { ScreenHeader, Panel, LevelSwitch } from './ui.jsx';
 
 const THEMES = [
@@ -18,29 +18,56 @@ const Row = ({ label, hint, children }) => (
     </div>
 );
 
+const btn = 'inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-sm font-semibold focus-ring shrink-0';
+const mb = (bytes) => `${Math.round(bytes / 1e6)} MB`;
+
+const useOffline = () => {
+    const [s, setS] = useState(offlineState);
+    useEffect(() => onOfflineState(setS), []);
+    return s;
+};
+
 const OfflineRow = () => {
-    const [s, setS] = useState(offlineStatus);
-    useEffect(() => onOfflineStatus(setS), []);
-    const supported = 'serviceWorker' in navigator && 'caches' in window;
+    const s = useOffline();
     let text;
     let icon = null;
-    if (!supported) text = 'This browser cannot save the guide for offline use.';
-    else if (s.state === 'saving') text = `Saving… ${s.total ? Math.round((s.done / s.total) * 100) : 0}%`;
-    else if (s.state === 'ready') {
-        text = 'Saved on this device. Works with no signal.';
-        icon = <CheckCircle2 className="w-5 h-5 text-teal" aria-hidden="true" />;
-    } else if (s.state === 'partial') {
-        text = `Saved, except ${s.failed} file${s.failed === 1 ? '' : 's'}. Try again with a better connection.`;
-        icon = <AlertTriangle className="w-5 h-5 text-amber" aria-hidden="true" />;
-    } else if (s.state === 'error') text = 'Offline saving is not available here.';
-    else text = 'Saves automatically after the guide loads.';
+    if (s.core === 'unsupported') text = 'This browser cannot save the guide for offline use.';
+    else if (s.core === 'error') text = 'Offline saving is not available here.';
+    else if (s.core === 'ready') {
+        text = 'Every protocol is saved on this device and works with no signal. New versions download automatically.';
+        icon = <CheckCircle2 className="w-5 h-5 text-teal shrink-0" aria-hidden="true" />;
+    } else text = 'Saving every protocol for offline use…';
+    return <Row label="Protocols offline" hint={text}>{icon}</Row>;
+};
+
+const ExtrasRow = ({ data }) => {
+    const s = useOffline();
+    const x = s.extras;
+    useEffect(() => { checkExtras(data); }, [data]);
+    if (s.core === 'unsupported') return null;
+    const size = mb(extrasSize(data));
+    let text;
+    let icon = null;
+    if (x.state === 'saving') text = `Downloading… ${x.total ? Math.round((x.done / x.total) * 100) : 0}%`;
+    else if (x.state === 'ready') {
+        text = 'Saved. Original pages and every chart open with no signal.';
+        icon = <CheckCircle2 className="w-5 h-5 text-teal shrink-0" aria-hidden="true" />;
+    } else if (x.state === 'partial' && x.failed) {
+        text = `Saved, except ${x.failed} file${x.failed === 1 ? '' : 's'}. Try again with a better connection.`;
+        icon = <AlertTriangle className="w-5 h-5 text-amber shrink-0" aria-hidden="true" />;
+    } else text = `About ${size}. Without it, charts and original pages are saved only once you have opened them. Best on Wi-Fi.`;
 
     return (
-        <Row label="Offline" hint={text}>
+        <Row label="Full PDF & figures" hint={text}>
             {icon}
-            {supported && s.state !== 'saving' && (
-                <button type="button" onClick={() => saveForOffline()} className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-sm font-semibold focus-ring">
-                    <Download className="w-4 h-4" aria-hidden="true" /> {s.state === 'ready' ? 'Update' : 'Save now'}
+            {x.state !== 'saving' && x.state !== 'ready' && (
+                <button type="button" onClick={() => downloadExtras(data)} className={btn}>
+                    <Download className="w-4 h-4" aria-hidden="true" /> {x.state === 'partial' ? 'Finish' : 'Download'}
+                </button>
+            )}
+            {x.state === 'ready' && (
+                <button type="button" onClick={() => removeExtras(data)} className={btn} aria-label="Remove the saved PDF and figures">
+                    <Trash2 className="w-4 h-4" aria-hidden="true" /> Remove
                 </button>
             )}
         </Row>
@@ -75,6 +102,7 @@ const SettingsScreen = ({ data, prefs }) => (
                     </div>
                 </Row>
                 <OfflineRow />
+                <ExtrasRow data={data} />
             </Panel>
 
             <Panel className="p-4 text-sm space-y-3">

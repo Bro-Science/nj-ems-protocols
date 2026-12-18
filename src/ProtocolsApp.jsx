@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Pill, LayoutGrid, Star, Settings } from 'lucide-react';
-import { DATA_URL, prepare } from './data.js';
+import { loadIndex, loadFullText } from './data.js';
+import UpdateBanner from './UpdateBanner.jsx';
 import { usePrefs, useRoute } from './state.js';
 import LevelChooser from './LevelChooser.jsx';
 import HomeScreen from './HomeScreen.jsx';
@@ -32,12 +33,14 @@ const ProtocolsApp = () => {
 
     useEffect(() => {
         let alive = true;
-        fetch(DATA_URL)
-            .then(r => {
-                if (!r.ok) throw new Error(`HTTP ${r.status}`);
-                return r.json();
+        loadIndex()
+            .then(index => {
+                if (!alive) return;
+                setData(index);
+                // Read the full text for search once the first screen is up.
+                const later = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
+                later(() => loadFullText());
             })
-            .then(doc => alive && setData(prepare(doc)))
             .catch(() => alive && setError('The protocols could not be loaded. Check your connection and try again.'));
         return () => { alive = false; };
     }, []);
@@ -92,6 +95,7 @@ const ProtocolsApp = () => {
             </nav>
 
             <main className="flex-1 min-w-0 pb-24 md:pb-8">
+                <UpdateBanner />
                 {error && (
                     <div className="m-4 rounded-xl bg-coral-soft text-coral p-4" role="alert">
                         {error}

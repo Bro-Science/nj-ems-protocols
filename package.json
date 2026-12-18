@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "lucide-react": "^0.562.0",
+    "pdfjs-dist": "^4.10.38",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "pdfjs-dist": "^4.10.38"
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
@@ -29,6 +29,13 @@
     "globals": "^16.5.0",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.1.18",
-    "vite": "^7.2.4"
+    "vite": "^7.2.4",
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-cacheable-response": "^7.4.1",
+    "workbox-core": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "workbox-strategies": "^7.4.1",
+    "workbox-window": "^7.4.1"
   }
 }

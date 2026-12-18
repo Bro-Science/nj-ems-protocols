@@ -1,6 +1,6 @@
 import React from 'react';
 import { Star } from 'lucide-react';
-import { visibleFor } from './data.js';
+import { visibleFor } from './model.js';
 import { ScreenHeader, Panel, ProtocolRow } from './ui.jsx';
 
 const SavedScreen = ({ data, prefs }) => {

@@ -1,6 +1,6 @@
 import React from 'react';
-import { ChevronRight, Star } from 'lucide-react';
-import { POPULATIONS } from './data.js';
+import { ChevronRight, ImageOff, Star } from 'lucide-react';
+import { POPULATIONS } from './model.js';
 import { protocolHref } from './state.js';
 
 const LEVELS = {
@@ -92,3 +92,25 @@ export const ProtocolRow = ({ p, prefs, from, children }) => (
 export const Panel = ({ children, className = '' }) => (
     <div className={`bg-panel border border-line rounded-2xl overflow-hidden ${className}`}>{children}</div>
 );
+
+// A chart or table from the protocol. Charts are saved on the device the first time
+// they are shown (or all at once from Settings), so offline one may be missing: say so
+// instead of showing a broken image, and try again when the connection is back.
+export const FigureImg = ({ src, alt, className = '', style, compact = false }) => {
+    const [failed, setFailed] = React.useState(false);
+    React.useEffect(() => {
+        if (!failed) return undefined;
+        const retry = () => setFailed(false);
+        window.addEventListener('online', retry);
+        return () => window.removeEventListener('online', retry);
+    }, [failed]);
+    if (failed) {
+        return (
+            <span className="flex flex-col items-center justify-center gap-1 bg-raised text-muted text-sm p-4 text-center" style={style} role="img" aria-label={alt}>
+                <ImageOff className="w-6 h-6" aria-hidden="true" />
+                {compact ? 'Not saved offline' : 'This chart is not saved on this device yet. It will appear with a connection, or download the full PDF & figures in Settings.'}
+            </span>
+        );
+    }
+    return <img src={src} alt={alt} loading="lazy" className={className} style={style} onError={() => setFailed(true)} />;
+};

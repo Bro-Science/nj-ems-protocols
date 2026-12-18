@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { FIG_BASE, REFERENCE_CARDS, cardVisible } from './data.js';
+import { FIG_BASE } from './data.js';
+import { REFERENCE_CARDS, cardVisible } from './model.js';
 import { protocolHref } from './state.js';
-import { ScreenHeader } from './ui.jsx';
+import { ScreenHeader, FigureImg } from './ui.jsx';
 import ImageViewer from './ImageViewer.jsx';
 
 // One tap to the charts and scales used most often on calls.
@@ -19,7 +20,7 @@ const ReferenceCards = ({ data, prefs }) => {
                         <div key={c.src} className="bg-panel border border-line rounded-2xl overflow-hidden flex flex-col">
                             <button type="button" onClick={() => setOpen(c)} className="text-left focus-ring flex-1 flex flex-col">
                                 <span className="figure-frame block h-28 overflow-hidden">
-                                    <img src={FIG_BASE + c.src} alt="" loading="lazy" className="w-full h-full object-cover object-top" />
+                                    <FigureImg src={FIG_BASE + c.src} alt="" compact className="w-full h-full object-cover object-top" style={{ width: '100%', height: '100%' }} />
                                 </span>
                                 <span className="block px-3 pt-2 font-semibold text-sm leading-snug">{c.title}</span>
                             </button>

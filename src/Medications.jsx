@@ -1,13 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
-import { MEDICATIONS, medicationIndex, medicationLines, medHighlightRe, medId, highlightHtml } from './data.js';
+import { MEDICATIONS, medHighlightRe, medId, highlightHtml } from './model.js';
+import { fullText } from './data.js';
+import { useAsync } from './useAsync.js';
 import { protocolHref } from './state.js';
 import { ScreenHeader, PopFilter, Panel, PopBadge, LevelSwitch } from './ui.jsx';
 
-export const MedicationList = ({ data, prefs }) => {
+export const MedicationList = ({ prefs }) => {
     const [filter, setFilter] = useState('');
     const { level, pop } = prefs;
-    const meds = useMemo(() => medicationIndex(data, { level, pop }), [data, level, pop]);
+    const counts = useAsync(`${level}|${pop}`, () => fullText.medications({ level, pop }));
+    const meds = counts.value || [];
     const shown = meds.filter(m => !filter || [m.name, ...(m.also || [])].some(n => n.toLowerCase().includes(filter.toLowerCase())));
 
     return (
@@ -31,7 +34,9 @@ export const MedicationList = ({ data, prefs }) => {
                 {prefs.level === 'emt' && (
                     <p className="text-sm text-muted mb-3">EMT mode: only medications in EMT and shared steps are listed.</p>
                 )}
-                <Panel>
+                {counts.loading && <p className="text-muted" role="status">Loading medications…</p>}
+                {counts.error && <p className="text-muted" role="alert">The medication list could not be loaded. Check your connection and try again.</p>}
+                {counts.value && <Panel>
                     <ul className="divide-y divide-line">
                         {shown.map(m => (
                             <li key={m.id}>
@@ -44,7 +49,7 @@ export const MedicationList = ({ data, prefs }) => {
                         ))}
                         {shown.length === 0 && <li className="px-4 py-3 text-muted">No medication by that name in the protocols you can see.</li>}
                     </ul>
-                </Panel>
+                </Panel>}
             </div>
         </>
     );
@@ -53,7 +58,8 @@ export const MedicationList = ({ data, prefs }) => {
 export const MedicationDetail = ({ data, prefs, id }) => {
     const med = MEDICATIONS.find(m => medId(m.name) === id);
     const { level, pop } = prefs;
-    const groups = useMemo(() => (med ? medicationLines(data, med, { level, pop }) : []), [data, med, level, pop]);
+    const found = useAsync(`${id}|${level}|${pop}`, () => (med ? fullText.medicationLines(id, { level, pop }) : Promise.resolve([])));
+    const groups = (found.value || []).map(g => ({ ...g, p: data.byId[g.id] })).filter(g => g.p);
     if (!med) return <p className="p-6">Medication not found. <a href="#/meds" className="text-teal underline">All medications</a></p>;
     const re = medHighlightRe(med);
 
@@ -74,7 +80,9 @@ export const MedicationDetail = ({ data, prefs, id }) => {
                     Quoted from the protocols. Read the whole protocol before giving any medication: indications,
                     contraindications and Medical Command requirements are in the surrounding steps.
                 </p>
-                {groups.length === 0 && <p className="text-muted">Not named in any protocol for this level and patient group.</p>}
+                {found.loading && <p className="text-muted" role="status">Loading…</p>}
+                {found.error && <p className="text-muted" role="alert">Could not be loaded. Check your connection and try again.</p>}
+                {found.value && groups.length === 0 && <p className="text-muted">Not named in any protocol for this level and patient group.</p>}
                 {groups.map(({ p, lines }) => (
                     <Panel key={p.id}>
                         <a href={protocolHref(p.id, { from: 'meds' })} className="flex items-center gap-3 px-4 py-3 border-b border-line hover:bg-raised focus-ring">

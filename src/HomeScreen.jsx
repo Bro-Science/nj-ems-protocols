@@ -1,6 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X, Clock } from 'lucide-react';
-import { search, matchesPop, visibleFor, parseQuery, highlightRe, highlightHtml } from './data.js';
+import { titleSearch, matchesPop, visibleFor, parseQuery, highlightRe, highlightHtml } from './model.js';
+import { fullText, textStatus, onTextStatus } from './data.js';
 import { getLastQuery, setLastQuery, protocolHref } from './state.js';
 import { ScreenHeader, PopFilter, ProtocolRow, Panel, PopBadge } from './ui.jsx';
 
@@ -23,7 +24,24 @@ const HomeScreen = ({ data, prefs }) => {
         setLastQuery(v);
     };
 
-    const results = useMemo(() => (q.trim() ? search(data, q, { level, pop }) : null), [data, q, level, pop]);
+    // Full-text results come from the search worker. Until they arrive (or if the text
+    // could not be loaded), titles are searched from the index.
+    const [status, setStatus] = useState(textStatus);
+    useEffect(() => onTextStatus(setStatus), []);
+    const key = `${q.trim()}|${level}|${pop}|${status}`;
+    const [full, setFull] = useState({ key: null, results: null });
+    useEffect(() => {
+        if (!q.trim() || status === 'error') return undefined;
+        let alive = true;
+        fullText.search(q, { level, pop })
+            .then(results => alive && setFull({ key, results }))
+            .catch(() => {});
+        return () => { alive = false; };
+    }, [key, q, level, pop, status]);
+    const titleOnly = useMemo(() => (q.trim() ? titleSearch(data.protocols, q, { level, pop }) : null), [data, q, level, pop]);
+    const partial = !!q.trim() && full.key !== key;
+    const results = !q.trim() ? null
+        : (partial ? titleOnly : full.results).map(r => ({ ...r, p: data.byId[r.id] })).filter(r => r.p);
     const re = useMemo(() => highlightRe(parseQuery(q)), [q]);
 
     const sections = useMemo(() => {
@@ -73,10 +91,11 @@ const HomeScreen = ({ data, prefs }) => {
                 {results ? (
                     <section aria-live="polite">
                         <h2 className="text-sm font-semibold text-muted mb-2">
-                            {results.length ? `${results.length} protocol${results.length === 1 ? '' : 's'}` : 'No matches'}
+                            {results.length ? `${results.length} protocol${results.length === 1 ? '' : 's'}` : (partial ? 'No title matches' : 'No matches')}
                             {prefs.level === 'emt' && ' · EMT steps only'}
+                            {partial && (status === 'error' ? ' · titles only (full text unavailable offline until loaded once)' : ' · titles only, full text loading…')}
                         </h2>
-                        {results.length === 0 && (
+                        {results.length === 0 && !partial && (
                             <p className="text-muted text-sm">
                                 Try fewer words, a drug's generic name, or {prefs.pop !== 'all' ? 'All patients' : 'a different spelling'}.
                                 {prefs.level === 'emt' && ' Paramedic steps are hidden in EMT mode.'}
